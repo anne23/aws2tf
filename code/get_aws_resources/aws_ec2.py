@@ -176,9 +176,11 @@ def get_aws_instance(type, id, clfn, descfn, topkey, key, filterid):
               " clfn="+clfn+" descfn="+descfn+" topkey="+topkey+" key="+key+" filterid="+filterid)
     try:
         response = []
-        session = boto3.Session(region_name=context.region,profile_name=context.profile)
-        client = session.client(clfn)
-        #client = boto3.client(clfn)
+        if context.sso:
+           session = boto3.Session(region_name=context.region,profile_name=context.profile)
+           client = session.client(clfn)
+        else:
+           client = boto3.client(clfn)
         if id is None:
             paginator = client.get_paginator(descfn)
             for page in paginator.paginate():
