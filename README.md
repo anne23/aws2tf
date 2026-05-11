@@ -195,15 +195,21 @@ You can also try the experimental fast mode which uses multi threading to speed 
 
 ## Advanced Options
 
-### Overriding the Terraform version
+### Overriding the Terraform and AWS provider versions
 
-You can override the default Terraform provider version used by using the -tv flag
+You can override the default Terraform version used by using the -tfv flag
 
 ```bash
-./aws2tf.py -t vpc -tv 5.86.0
+./aws2tf.py -t vpc -tfv 1.14.9
 ```
 
-You need to ensure the provider version you specify is valid, as (currently) the version is just passed straight through without any validation checks 
+You can override the default AWS provider version used by using the -tav flag
+
+```bash
+./aws2tf.py -t vpc -tav 6.43.0
+```
+
+You need to ensure the provider version you specify is valid and exists, as (currently) the version is just passed straight through without any validation checks
 
 
 ### Importing EC2 instances by tag

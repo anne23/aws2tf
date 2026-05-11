@@ -4,7 +4,8 @@ import logging
 log = logging.getLogger('aws2tf')
 
 aws2tfver="v6273"
-tfver="6.27.0"
+tfminver="1.10.5"
+awsproviderver="6.27.0"
 esttime=120.0
 profile="default"
 sso=False

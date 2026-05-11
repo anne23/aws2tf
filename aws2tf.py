@@ -14,6 +14,7 @@ import io
 from concurrent.futures import ThreadPoolExecutor
 import logging
 from tqdm import tqdm
+from packaging.version import Version
 
 sys.path.insert(0, './code')
 
@@ -290,9 +291,9 @@ def validate_ec2_tag(tag: str) -> tuple:
     return (key, value)
 
 
-def validate_terraform_version(version: str) -> str:
+def validate_version(version: str) -> str:
     """
-    Validate Terraform provider version format.
+    Validate version format.
     
     Args:
         version: Version string (e.g., "6.20.0")
@@ -301,14 +302,10 @@ def validate_terraform_version(version: str) -> str:
         Validated version string
         
     Raises:
-        ValueError: If version format is invalid
+        packaging.version.InvalidVersion: If version format is invalid
     """
-    import re
-    # Version format: major.minor.patch
-    if not re.match(r'^\d+\.\d+\.\d+$', version):
-        raise ValueError(f"Invalid version format: {version}. Expected X.Y.Z")
     
-    return version
+    return Version(version).public
 
 
 def validate_exclude_list(exclude: str) -> list:
@@ -365,7 +362,8 @@ def parse_and_validate_arguments():
     argParser.add_argument("-dkey", "--datakey", help="write data statements for aws_key_pair",action='store_true')
     argParser.add_argument("-b3", "--boto3error", help="exit on boto3 api error (for debugging)", action='store_true')
     argParser.add_argument("-la", "--serverless", help="Lambda mode - when running in a Lambda container", action='store_true')
-    argParser.add_argument("-tv", "--tv", help="Specify version of Terraform AWS provider default = "+context.tfver)
+    argParser.add_argument("-tfv", "--tfv", help="Specify minimum version of Terraform, default = "+context.tfminver)
+    argParser.add_argument("-tav", "--tav", help="Specify version of Terraform AWS provider, default = "+context.awsproviderver)
     argParser.add_argument("-d5", "--debug5", help="debug5 special debug flag", action='store_true')
 
     try:
@@ -385,8 +383,10 @@ def parse_and_validate_arguments():
             args.id = validate_resource_id(args.id)
         if args.exclude:
             validate_exclude_list(args.exclude)
-        if args.tv:
-            args.tv = validate_terraform_version(args.tv)
+        if args.tav:
+            args.tav = validate_version(args.tav)
+        if args.tfv:
+            args.tfv = validate_version(args.tfv)
     except ValueError as e:
         log.error(f"ERROR: Invalid input - {e}")
         log.info("exit 001")
@@ -440,11 +440,15 @@ def setup_environment_and_context(args):
         exit()
     
     # Check and validate terraform version
-    if args.tv:
-        context.tfver = args.tv
+    if args.tfv:
+        context.tfminver = args.tfv
+
+    # Set AWS provider version
+    if args.tav:
+        context.awsproviderver = args.tav
     
-    tv = check_terraform_version(timed_interrupt)
-    log.info("Terraform version: %s AWS provider version: %s", tv, context.tfver)
+    tfv = check_terraform_version(timed_interrupt, context.tfminver)
+    log.info("Terraform version: %s AWS provider version: %s", tfv, context.awsproviderver)
     
     # Setup context flags
     context.expected = args.accept
@@ -529,7 +533,7 @@ def setup_environment_and_context(args):
     return region, type, args.id
 
 
-def check_terraform_version(timed_interrupt):
+def check_terraform_version(timed_interrupt, tfv):
     """
     Check terraform version meets minimum requirements.
     
@@ -546,16 +550,8 @@ def check_terraform_version(timed_interrupt):
         sys.exit(1)
     
     tv = str(rout.stdout.decode().rstrip()).split("rm v")[-1].split("\n")[0]
-    tvmaj = int(tv.split(".")[0])
-    tvmin = int(tv.split(".")[1])
-    
-    if tvmaj < 1:
-        log.error("Terraform version is too old - please upgrade to v1.9.5 or later "+str(tv))
-        timed_interrupt.stop_timer()
-        sys.exit(1)
-    
-    if tvmaj == 1 and tvmin < 8:
-        log.error("Terraform version is too old - please upgrade to v1.9.5 or later "+str(tv))
+    if Version(tv) < Version(tfv):
+        log.error(f"Terraform version is too old ({tv}) - please upgrade to {tfv} or later")
         timed_interrupt.stop_timer()
         sys.exit(1)
     
